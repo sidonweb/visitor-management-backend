@@ -1,0 +1,126 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// SuperAdmin model
+model SuperAdmin {
+  id            String    @id @default(uuid())
+  name          String
+  email         String    @unique
+  password      String
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Host {
+  id            String    @id @default(uuid())
+  name          String
+  email         String    @unique
+  phone         String
+  department    String
+  password      String
+  isActive      Boolean   @default(true)
+  
+  // NEW: Role field (we'll keep 'host' for now, future: 'admin', 'manager')
+  role          String    @default("host")
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  formLinks     FormLink[]
+  appointments  Appointment[]
+  
+  // NEW: Many-to-many self-relation for permissions
+  // Hosts that this host can manage
+  canManage     Host[]    @relation("HostPermissions")
+  // Hosts that can manage this host
+  managedBy     Host[]    @relation("HostPermissions")
+}
+
+model FormLink {
+  id            String    @id @default(uuid())
+  hostId        String
+  host          Host      @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  
+  linkToken     String    @unique
+  expiresAt     DateTime
+  isActive      Boolean   @default(true)
+  
+  visitorName   String?
+  visitorEmail  String?
+  visitorPhone  String?
+  
+  // NEW: Allow multiple hosts to be selectable
+  selectableHostIds String?  // JSON array of host IDs, or null for "only creator"
+  
+  createdAt     DateTime  @default(now())
+  
+  appointment   Appointment?
+}
+
+model Appointment {
+  id                String    @id @default(uuid())
+  
+  visitorName       String
+  visitorEmail      String
+  visitorPhone      String
+  visitorCompany    String?
+  purposeOfVisit    String
+  
+  hostId            String
+  host              Host      @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  
+  formLinkId        String?   @unique
+  formLink          FormLink? @relation(fields: [formLinkId], references: [id])
+  
+  requestedTime     DateTime?
+  appointmentTime   DateTime?
+  
+  status            String    @default("PENDING")
+  rejectionReason   String?
+  
+  checkInTime       DateTime?
+  checkOutTime      DateTime?
+  qrCode            String?   @unique
+  qrGeneratedAt     DateTime?
+  
+  source            String    @default("ONLINE")
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  otpVerifications  OTPVerification[]
+}
+
+model OTPVerification {
+  id              String      @id @default(uuid())
+  appointmentId   String
+  appointment     Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  
+  identifier      String
+  identifierType  String
+  otp             String
+  
+  expiresAt       DateTime
+  isVerified      Boolean     @default(false)
+  verifiedAt      DateTime?
+  
+  createdAt       DateTime    @default(now())
+}
+
+model SystemConfig {
+  id              String    @id @default(uuid())
+  key             String    @unique
+  value           String
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
